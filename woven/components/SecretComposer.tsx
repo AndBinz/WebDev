@@ -32,11 +32,10 @@ function spawnEmoji(x: number, y: number, emoji: string) {
   setTimeout(() => el.remove(), 900)
 }
 
-function useEmojiClick() {
-  return useCallback((e: React.MouseEvent, emoji: string) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    spawnEmoji(r.left + r.width / 2, r.top + window.scrollY, emoji)
-  }, [])
+function spawnEmojiFromEl(el: HTMLElement | null, emoji: string) {
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  spawnEmoji(r.left + r.width / 2, r.top + window.scrollY, emoji)
 }
 
 /* ── Shirt SVG mockup ── */
@@ -71,7 +70,7 @@ export default function SecretComposer() {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const color = COLORS.find(c => c.id === colorId)!
-  const burst = useEmojiClick()
+  const encodeButtonRef = useRef<HTMLButtonElement>(null)
 
   /* Auto-grow textarea */
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -88,11 +87,11 @@ export default function SecretComposer() {
       textareaRef.current.style.height = 'auto'
       textareaRef.current.focus()
     }
-    burst(e, '💡')
+    spawnEmojiFromEl(e.currentTarget as HTMLElement, '💡')
   }
 
   /* Generate QR on both canvases */
-  const generateQR = useCallback(async (e: React.MouseEvent) => {
+  const generateQR = useCallback(async () => {
     const text = message.trim()
     if (!text) {
       textareaRef.current?.focus()
@@ -115,13 +114,13 @@ export default function SecretComposer() {
     ])
 
     setGenerated(true)
-    burst(e, '🤫')
-    setTimeout(() => burst(e, '✨'), 150)
+    spawnEmojiFromEl(encodeButtonRef.current, '🤫')
+    setTimeout(() => spawnEmojiFromEl(encodeButtonRef.current, '✨'), 150)
 
     setTimeout(() => {
       document.getElementById('result-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }, 120)
-  }, [message, color, burst])
+  }, [message, color])
 
   /* Re-render shirt QR when colour changes (if already generated) */
   const changeColor = useCallback(async (id: string) => {
@@ -142,7 +141,7 @@ export default function SecretComposer() {
     a.download = 'woven-secret-qr.png'
     a.href = mainQrRef.current.toDataURL()
     a.click()
-    burst(e, '⬇️')
+    spawnEmojiFromEl(e.currentTarget as HTMLElement, '⬇️')
   }
 
   /* Reset */
@@ -155,7 +154,7 @@ export default function SecretComposer() {
   const handleOrder = async (e: React.MouseEvent) => {
     const text = message.trim()
     if (!text) return
-    burst(e, '🎉')
+    spawnEmojiFromEl(e.currentTarget as HTMLElement, '🎉')
     setOrdering(true)
     try {
       const res = await fetch('/api/checkout', {
@@ -202,7 +201,7 @@ export default function SecretComposer() {
           ref={textareaRef}
           value={message}
           onChange={handleInput}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); generateQR(e as unknown as React.MouseEvent) } }}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); generateQR() } }}
           placeholder={`e.g. "I actually hate Mondays too 😅" or your Spotify playlist link…`}
           maxLength={MAX}
           spellCheck={false}
@@ -246,6 +245,7 @@ export default function SecretComposer() {
         <div className="flex justify-between items-center px-4 py-3 bg-card-bg border-t border-forest/10">
           <span className="text-[11px] font-bold opacity-40">{message.length} / {MAX}</span>
           <button
+            ref={encodeButtonRef}
             onClick={generateQR}
             className="bg-forest text-white rounded-full font-extrabold text-[12px] tracking-wide px-6 py-3 shadow-[3px_3px_0_#0D2A4A] hover:bg-ink hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_#2B82C9] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_#0D2A4A] transition-all"
           >
